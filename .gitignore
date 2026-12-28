@@ -1,0 +1,17 @@
+# Secrets and private data
+*.db
+*.key
+.env
+*.joblib
+*.csv
+
+# Keep the research result tables
+!research/*_to_*.csv
+
+# Generated folders
+.venv/
+node_modules/
+dist/
+__pycache__/
+.pytest_cache/
+.vscode/

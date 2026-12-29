@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { api } from "../api";
 import NetworkMap from "../components/NetworkMap";
+import Forgot from "./Forgot";
 
 const EMAIL = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/;
 
@@ -17,7 +18,7 @@ function EyeButton({ show, onClick }) {
     <button type="button" style={eyeStyle} onClick={onClick} aria-label={label} title={label}>
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
            strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <path d="M2 12s3.500-7 10-7 10 7 10 7-3.500 7-10 7-10-7-10-7z" />
+        <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z" />
         <circle cx="12" cy="12" r="3" />
         {show && <path d="M3 3l18 18" />}
       </svg>
@@ -31,6 +32,7 @@ export default function Login({ onLogin }) {
   const [show, setShow] = useState(false);
   const [errors, setErrors] = useState({});
   const [busy, setBusy] = useState(false);
+  const [forgot, setForgot] = useState(false);
 
   async function submit(event) {
     event.preventDefault();
@@ -57,28 +59,33 @@ export default function Login({ onLogin }) {
         <p className="soft">Upload flow records, review alerts and report what you find.</p>
         <NetworkMap />
       </section>
-      <form className="card" onSubmit={submit} noValidate>
-        <h2>Sign in</h2>
-        {errors.form && <p className="error" role="alert">{errors.form}</p>}
-        <label>
-          Email
-          <input type="email" value={email} autoComplete="username"
-                 aria-invalid={!!errors.email} onChange={(e) => setEmail(e.target.value)} />
-          {errors.email && <small className="error">{errors.email}</small>}
-        </label>
-        <label htmlFor="password" style={{ marginBottom: 6 }}>Password</label>
-        <div style={{ position: "relative", marginBottom: errors.password ? 0 : 20 }}>
-          <input id="password" type={show ? "text" : "password"} value={password}
-                 autoComplete="current-password" aria-invalid={!!errors.password}
-                 style={{ marginTop: 0, paddingRight: 48 }}
-                 onChange={(e) => setPassword(e.target.value)} />
-          <EyeButton show={show} onClick={() => setShow(!show)} />
-        </div>
-        {errors.password && (
-          <small className="error" style={{ marginBottom: 14 }}>{errors.password}</small>
-        )}
-        <button disabled={busy}>{busy ? "Signing in..." : "Sign in"}</button>
-      </form>
+      {forgot ? <Forgot onBack={() => setForgot(false)} /> : (
+        <form className="card" onSubmit={submit} noValidate>
+          <h2>Sign in</h2>
+          {errors.form && <p className="error" role="alert">{errors.form}</p>}
+          <label>
+            Email
+            <input type="email" value={email} autoComplete="username"
+                   aria-invalid={!!errors.email} onChange={(e) => setEmail(e.target.value)} />
+            {errors.email && <small className="error">{errors.email}</small>}
+          </label>
+          <label htmlFor="password" style={{ marginBottom: 6 }}>Password</label>
+          <div style={{ position: "relative", marginBottom: errors.password ? 0 : 12 }}>
+            <input id="password" type={show ? "text" : "password"} value={password}
+                   autoComplete="current-password" aria-invalid={!!errors.password}
+                   style={{ marginTop: 0, paddingRight: 48 }}
+                   onChange={(e) => setPassword(e.target.value)} />
+            <EyeButton show={show} onClick={() => setShow(!show)} />
+          </div>
+          {errors.password && (
+            <small className="error" style={{ marginBottom: 10 }}>{errors.password}</small>
+          )}
+          <button type="button" className="link" onClick={() => setForgot(true)}>
+            Forgot password?
+          </button>
+          <button disabled={busy}>{busy ? "Signing in..." : "Sign in"}</button>
+        </form>
+      )}
     </main>
   );
 }

@@ -7,7 +7,8 @@ const LINKS = [
 const ADMIN = [["team", "Team"], ["model", "Model"]];
 
 export default function Layout({ user, page, onSignOut, children }) {
-  const links = user.role === "administrator" ? [...LINKS, ...ADMIN] : LINKS;
+  const admin = user.role === "administrator" ? ADMIN : [];
+  const links = [...LINKS, ...admin, ["account", "Account"]];
 
   return (
     <>

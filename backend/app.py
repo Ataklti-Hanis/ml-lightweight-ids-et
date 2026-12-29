@@ -8,9 +8,10 @@ import pandas as pd
 from flask import Flask, jsonify, request, session
 from werkzeug.security import check_password_hash
 
+from account import account
 from adapt import adapt
-from database import (add_alerts, add_comment, count_alerts, create_tables, find_user,
-                      get_alert, list_alerts, list_comments, run, set_status)
+from alerts_api import alerts_api
+from database import add_alerts, count_alerts, create_tables, find_user, list_alerts, run
 from detector import detect
 from users import change_user, is_disabled, list_users
 
@@ -22,10 +23,10 @@ app = Flask(__name__)
 app.secret_key = KEY.read_text()
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 app.config["MAX_CONTENT_LENGTH"] = 20 * 1024 * 1024
-app.register_blueprint(adapt)
+for part in (adapt, account, alerts_api):
+    app.register_blueprint(part)
 create_tables()
 FAILED = {}  # email -> (failed attempts, time of the last one)
-SIZE = 25
 
 
 @app.before_request
@@ -91,8 +92,21 @@ def logout():
 @app.get("/api/overview")
 @signed_in
 def overview():
-    return jsonify(new=count_alerts("new"), total=count_alerts(),
-                   latest=[dict(row) for row in list_alerts(1, 5)])
+    def rows(sql):
+        return [dict(row) for row in run(sql)]
+
+    return jsonify(
+        new=count_alerts("new"),
+        total=count_alerts(),
+        latest=[dict(row) for row in list_alerts(1, 5)],
+        days=rows("""SELECT date(created_at) AS name, COUNT(*) AS number FROM alerts
+                     WHERE date(created_at) >= date('now', '-13 days') GROUP BY name"""),
+        sources=rows("""SELECT source AS name, COUNT(*) AS number FROM alerts
+                        GROUP BY source ORDER BY number DESC LIMIT 5"""),
+        severity=rows("""SELECT CASE WHEN score >= 0.9 THEN 'high'
+                                     WHEN score >= 0.7 THEN 'medium'
+                                     ELSE 'low' END AS name, COUNT(*) AS number
+                         FROM alerts GROUP BY name"""))
 
 
 @app.post("/api/upload")
@@ -110,33 +124,6 @@ def upload():
         return jsonify(error=f"This file could not be checked. {error}"), 400
     add_alerts(found)
     return jsonify(checked=len(data), alerts=len(found))
-
-
-@app.get("/api/alerts")
-@signed_in
-def alerts():
-    total = count_alerts()
-    pages = max(1, (total + SIZE - 1) // SIZE)
-    number = min(max(1, request.args.get("p", 1, type=int)), pages)
-    return jsonify(total=total, pages=pages, number=number,
-                   rows=[dict(row) for row in list_alerts(number, SIZE)])
-
-
-@app.route("/api/alerts/<int:alert_id>", methods=["GET", "POST"])
-@signed_in
-def alert_detail(alert_id):
-    if not get_alert(alert_id):
-        return jsonify(error="That alert does not exist."), 404
-    if request.method == "POST":
-        data = request.get_json(silent=True) or {}
-        status = data.get("status")
-        comment = str(data.get("comment", "")).strip()
-        if status in ("confirmed", "false alarm"):
-            set_status(alert_id, status)
-        if comment:
-            add_comment(alert_id, session["username"], comment[:1000])
-    return jsonify(alert=dict(get_alert(alert_id)),
-                   comments=[dict(row) for row in list_comments(alert_id)])
 
 
 @app.get("/api/report")

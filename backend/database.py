@@ -38,6 +38,9 @@ def create_tables():
         author TEXT NOT NULL,
         body TEXT NOT NULL,
         created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)""")
+    # Add the new column to an existing database without losing data.
+    if "attack_type" not in [row["name"] for row in run("PRAGMA table_info(alerts)")]:
+        run("ALTER TABLE alerts ADD COLUMN attack_type TEXT NOT NULL DEFAULT 'unknown'")
 
 
 def add_user(username, password, role):
@@ -57,8 +60,8 @@ def find_user(username):
 def add_alerts(alerts):
     db = connect()
     with db:
-        db.executemany(
-            "INSERT INTO alerts (source, destination, score) VALUES (?, ?, ?)", alerts)
+        db.executemany("""INSERT INTO alerts (source, destination, score, attack_type)
+                          VALUES (?, ?, ?, ?)""", alerts)
     db.close()
 
 
@@ -89,13 +92,3 @@ def add_comment(alert_id, author, body):
 
 def list_comments(alert_id):
     return run("SELECT * FROM comments WHERE alert_id = ? ORDER BY id", (alert_id,))
-
-
-if __name__ == "__main__":
-    create_tables()
-    name = input("Admin username: ").strip()
-    password = input("Admin password: ")
-    if add_user(name, password, "administrator"):
-        print("Administrator created.")
-    else:
-        print("That username already exists.")

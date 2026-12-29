@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "./api";
 import Layout from "./components/Layout";
 import ThemeButton from "./components/ThemeButton";
+import Account from "./pages/Account";
 import Alerts from "./pages/Alerts";
 import Login from "./pages/Login";
 import Model from "./pages/Model";
@@ -12,8 +13,8 @@ import Upload from "./pages/Upload";
 
 const systemTheme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 const currentPage = () => window.location.hash.slice(1) || "overview";
-const PAGES = { overview: Overview, upload: Upload, alerts: Alerts,
-                reports: Reports, team: Team, model: Model };
+const PAGES = { overview: Overview, upload: Upload, alerts: Alerts, reports: Reports,
+                team: Team, model: Model, account: Account };
 
 export default function App() {
   const [user, setUser] = useState(undefined);

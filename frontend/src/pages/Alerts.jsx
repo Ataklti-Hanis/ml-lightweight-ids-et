@@ -1,9 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
-
-function Status({ value }) {
-  return <span className={"badge " + value}>{value}</span>;
-}
+import AlertDetail from "./AlertDetail";
 
 function List() {
   const [data, setData] = useState(null);
@@ -82,8 +79,8 @@ function List() {
                          checked={picked.includes(row.id)} onChange={() => toggle(row.id)} />
                 </td>
                 <td>{row.created_at}</td><td>{row.source}</td><td>{row.destination}</td>
-                <td>{row.attack_type}</td>
-                <td>{row.score.toFixed(2)}</td><td><Status value={row.status} /></td>
+                <td>{row.attack_type}</td><td>{row.score.toFixed(2)}</td>
+                <td><span className={"badge " + row.status}>{row.status}</span></td>
                 <td><a href={"#alerts/" + row.id}>Review</a></td>
               </tr>
             ))}
@@ -104,71 +101,6 @@ function List() {
   );
 }
 
-function Detail({ id }) {
-  const [data, setData] = useState(null);
-  const [comment, setComment] = useState("");
-  const [error, setError] = useState("");
-
-  useEffect(() => {
-    api("/alerts/" + id).then(setData).catch((e) => setError(e.message));
-  }, [id]);
-
-  async function send(body) {
-    try {
-      setData(await api("/alerts/" + id, body));
-      setError("");
-      if (body.comment) setComment("");
-    } catch (e) {
-      setError(e.message);
-    }
-  }
-
-  function addComment(event) {
-    event.preventDefault();
-    if (!comment.trim()) return setError("Write a comment first.");
-    send({ comment });
-  }
-
-  if (!data) return <p className={error ? "error" : ""}>{error || "Loading..."}</p>;
-  const { alert, comments } = data;
-
-  return (
-    <>
-      <p><a href="#alerts">Back to all alerts</a></p>
-      <h1>Alert {alert.id}</h1>
-      <p className="soft">{alert.source} to {alert.destination}</p>
-      <div className="panel">
-        <p>Likely type: <strong>{alert.attack_type}</strong></p>
-        <p>Created {alert.created_at} UTC. Score {alert.score.toFixed(2)}.{" "}
-           <Status value={alert.status} /></p>
-        <div className="actions">
-          <button disabled={alert.status === "confirmed"}
-                  onClick={() => send({ status: "confirmed" })}>Mark confirmed</button>
-          <button className="outline" disabled={alert.status === "false alarm"}
-                  onClick={() => send({ status: "false alarm" })}>Mark false alarm</button>
-        </div>
-      </div>
-      <form className="panel" onSubmit={addComment} style={{ marginTop: 16 }}>
-        <h2>Comments</h2>
-        {comments.length === 0 && <p className="soft">No comments yet.</p>}
-        {comments.map((note) => (
-          <p key={note.id}>
-            <strong>{note.author}</strong>{" "}
-            <small className="soft">{note.created_at} UTC</small><br />{note.body}
-          </p>
-        ))}
-        <label>
-          New comment
-          <textarea rows="3" maxLength="1000" value={comment} aria-invalid={!!error}
-                    onChange={(e) => setComment(e.target.value)} />
-          {error && <small className="error" role="alert">{error}</small>}
-        </label>
-        <button>Add comment</button>
-      </form>
-    </>
-  );
-}
-
 export default function Alerts({ id }) {
-  return id ? <Detail id={id} /> : <List />;
+  return id ? <AlertDetail id={id} /> : <List />;
 }

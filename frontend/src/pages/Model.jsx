@@ -5,6 +5,7 @@ const percent = (v) => (v * 100).toFixed(1) + "%";
 
 export default function Model() {
   const [file, setFile] = useState(null);
+  const [reviews, setReviews] = useState(false);
   const [result, setResult] = useState(null);
   const [notice, setNotice] = useState({ text: "", bad: false });
   const [busy, setBusy] = useState(false);
@@ -27,6 +28,7 @@ export default function Model() {
     if (!file) return setNotice({ text: "Choose a labelled file first.", bad: true });
     const form = new FormData();
     form.append("file", file);
+    if (reviews) form.append("reviews", "yes");
     send("/model/train", form);
   }
 
@@ -39,11 +41,17 @@ export default function Model() {
         <label>Labelled CSV file (Label: 0 normal, 1 attack)
           <input type="file" accept=".csv" onChange={(e) => setFile(e.target.files[0])} />
         </label>
+        <label>
+          <input type="checkbox" checked={reviews} onChange={(e) => setReviews(e.target.checked)}
+                 style={{ display: "inline", width: 16, marginRight: 8 }} />
+          Also learn from reviewed alerts
+        </label>
         <button disabled={busy}>{busy ? "Working..." : "Train and compare"}</button>
       </form>
       {result && (
         <div className="panel scroll" style={{ marginTop: 16 }}>
-          <p>Compared on {result.tested} flows that the new model did not train on.</p>
+          <p>Compared on {result.tested} flows that the new model did not train on.
+             Reviewed alerts added: {result.reviews}.</p>
           <table>
             <thead><tr><th>Model</th><th>Attacks found</th><th>False alarms</th><th>Macro F1</th></tr></thead>
             <tbody>

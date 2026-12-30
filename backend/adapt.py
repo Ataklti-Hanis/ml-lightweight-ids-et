@@ -1,3 +1,4 @@
+import json
 import os
 import shutil
 
@@ -8,6 +9,7 @@ from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import f1_score, recall_score
 from sklearn.model_selection import train_test_split
 
+from database import run
 from detector import current, numbers, reload
 from users import is_disabled
 
@@ -30,6 +32,24 @@ def measure(model, x, y):
             "false_alarms": float((predicted[y == 0] == 1).mean())}
 
 
+def reviewed_flows(test_x):
+    """Return reviewed alerts as training rows, leaving out any test flows."""
+    features = current["features"]
+    rows = run("""SELECT features, status FROM alerts
+                  WHERE status IN ('confirmed', 'false alarm') AND features != ''""")
+    records = []
+    for row in rows:
+        values = json.loads(row["features"])
+        if set(values) == set(features):
+            values["Label"] = 1 if row["status"] == "confirmed" else 0
+            records.append(values)
+    table = pd.DataFrame(records, columns=features + ["Label"]).drop_duplicates()
+    seen = set(map(tuple, test_x.fillna(-1).to_numpy()))
+    keep = [tuple(v) not in seen for v in table[features].fillna(-1).to_numpy()]
+    table = table[keep]
+    return table[features].astype("float64"), table["Label"].astype("int64")
+
+
 @adapt.post("/api/model/train")
 def train():
     file = request.files.get("file")
@@ -49,10 +69,17 @@ def train():
 
     train_x, test_x, train_y, test_y = train_test_split(
         x, y, test_size=0.3, stratify=y, random_state=1)
+    added = 0
+    if request.form.get("reviews") == "yes":
+        review_x, review_y = reviewed_flows(test_x)
+        added = len(review_y)
+        if added:
+            train_x = pd.concat([train_x, review_x])
+            train_y = pd.concat([train_y, review_y])
     model = RandomForestClassifier(n_estimators=50, max_depth=15, random_state=1)
     model.fit(train_x, train_y)
     joblib.dump({"model": model, "features": current["features"]}, "candidate.joblib")
-    return jsonify(flows=len(data), tested=len(test_y),
+    return jsonify(flows=len(data), tested=len(test_y), reviews=added,
                    current=measure(current["model"], test_x, test_y),
                    candidate=measure(model, test_x, test_y))
 

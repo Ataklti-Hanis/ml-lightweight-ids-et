@@ -38,9 +38,12 @@ def create_tables():
         author TEXT NOT NULL,
         body TEXT NOT NULL,
         created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)""")
-    # Add the new column to an existing database without losing data.
-    if "attack_type" not in [row["name"] for row in run("PRAGMA table_info(alerts)")]:
-        run("ALTER TABLE alerts ADD COLUMN attack_type TEXT NOT NULL DEFAULT 'unknown'")
+    # Add newer columns to an existing database without losing data.
+    existing = [row["name"] for row in run("PRAGMA table_info(alerts)")]
+    columns = (("attack_type", "'unknown'"), ("details", "'[]'"), ("features", "''"))
+    for column, default in columns:
+        if column not in existing:
+            run(f"ALTER TABLE alerts ADD COLUMN {column} TEXT NOT NULL DEFAULT {default}")
 
 
 def add_user(username, password, role):
@@ -60,8 +63,9 @@ def find_user(username):
 def add_alerts(alerts):
     db = connect()
     with db:
-        db.executemany("""INSERT INTO alerts (source, destination, score, attack_type)
-                          VALUES (?, ?, ?, ?)""", alerts)
+        db.executemany("""INSERT INTO alerts
+                          (source, destination, score, attack_type, details, features)
+                          VALUES (?, ?, ?, ?, ?, ?)""", alerts)
     db.close()
 
 

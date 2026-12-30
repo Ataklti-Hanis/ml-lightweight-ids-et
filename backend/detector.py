@@ -1,4 +1,5 @@
-"""Uses the active models to find suspicious flows and name their type."""
+"""Uses the active models to find suspicious flows and describe them."""
+import json
 from pathlib import Path
 
 import joblib
@@ -24,8 +25,17 @@ def numbers(data):
     return x.astype("float64").clip(-1e30, 1e30)
 
 
+def describe(values, weights, top):
+    """Return the most important features of one flow as JSON text."""
+    return json.dumps([
+        {"name": current["features"][i],
+         "value": float(values[i]) if np.isfinite(values[i]) else None,
+         "weight": float(weights[i])}
+        for i in top])
+
+
 def detect(data):
-    """Return (source, destination, score, type) for each suspicious flow."""
+    """Return one tuple of alert values for each suspicious flow."""
     x = numbers(data)
     model = current["model"]
     scores = model.predict_proba(x)[:, list(model.classes_).index(1)]
@@ -33,10 +43,13 @@ def detect(data):
     kinds = np.full(len(data), "unknown", dtype=object)
     if current["types"] is not None and hits.any():
         kinds[hits] = current["types"].predict(x[hits])
-    return [(str(s), str(d), float(score), str(kind))
-            for s, d, score, kind, hit
-            in zip(data[ADDRESSES[0]], data[ADDRESSES[1]], scores, kinds, hits)
-            if hit]
+    weights = model.feature_importances_
+    top = np.argsort(weights)[::-1][:8]
+    table = x.to_numpy()
+    return [(str(data[ADDRESSES[0]].iloc[i]), str(data[ADDRESSES[1]].iloc[i]),
+             float(scores[i]), str(kinds[i]), describe(table[i], weights, top),
+             json.dumps(dict(zip(current["features"], table[i].tolist()))))
+            for i in np.flatnonzero(hits)]
 
 
 reload()
